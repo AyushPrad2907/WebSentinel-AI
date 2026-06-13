@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSentinel AI - Security Report for {{ target_url }}</title>
+    <style>
+        :root {
+            --color-bg: #f4f6f8;
+            --color-card: #ffffff;
+            --color-text: #1f2933;
+            --color-muted: #6b7280;
+            --color-primary: #1d4ed8;
+            --color-critical: #b91c1c;
+            --color-high: #ea580c;
+            --color-medium: #d97706;
+            --color-low: #2563eb;
+            --color-info: #15803d;
+            --color-border: #e5e7eb;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--color-bg);
+            color: var(--color-text);
+            line-height: 1.55;
+        }
+
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 32px 20px 64px;
+        }
+
+        header.report-header {
+            background: linear-gradient(135deg, #1d4ed8, #1e3a8a);
+            color: #ffffff;
+            padding: 32px;
+            border-radius: 12px;
+            margin-bottom: 28px;
+        }
+
+        header.report-header h1 {
+            margin: 0 0 6px 0;
+            font-size: 28px;
+        }
+
+        header.report-header p {
+            margin: 4px 0;
+            color: #dbeafe;
+            font-size: 14px;
+        }
+
+        .card {
+            background: var(--color-card);
+            border: 1px solid var(--color-border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+
+        .card h2 {
+            margin-top: 0;
+            font-size: 18px;
+            border-bottom: 1px solid var(--color-border);
+            padding-bottom: 10px;
+        }
+
+        .score-row {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+
+        .score-circle {
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            font-weight: 700;
+            color: #ffffff;
+            flex-shrink: 0;
+        }
+
+        .score-excellent { background-color: var(--color-info); }
+        .score-good { background-color: #16a34a; }
+        .score-fair { background-color: var(--color-medium); }
+        .score-poor { background-color: var(--color-high); }
+        .score-critical { background-color: var(--color-critical); }
+
+        .score-meta p {
+            margin: 4px 0;
+        }
+
+        .score-explanation {
+            white-space: pre-wrap;
+            background: #f9fafb;
+            border: 1px solid var(--color-border);
+            border-radius: 8px;
+            padding: 14px;
+            font-size: 13px;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+            margin-top: 14px;
+            color: var(--color-muted);
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 14px;
+            margin-top: 8px;
+        }
+
+        .summary-item {
+            background: #f9fafb;
+            border: 1px solid var(--color-border);
+            border-radius: 8px;
+            padding: 14px;
+            text-align: center;
+        }
+
+        .summary-item .value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--color-primary);
+        }
+
+        .summary-item .label {
+            font-size: 12px;
+            color: var(--color-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-top: 4px;
+        }
+
+        .finding {
+            border: 1px solid var(--color-border);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+
+        .finding.passed {
+            border-left: 4px solid var(--color-info);
+        }
+
+        .finding.failed-critical { border-left: 4px solid var(--color-critical); }
+        .finding.failed-high { border-left: 4px solid var(--color-high); }
+        .finding.failed-medium { border-left: 4px solid var(--color-medium); }
+        .finding.failed-low { border-left: 4px solid var(--color-low); }
+
+        .finding-title {
+            font-weight: 600;
+            font-size: 15px;
+            margin-bottom: 4px;
+        }
+
+        .badge {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding: 2px 8px;
+            border-radius: 999px;
+            color: #ffffff;
+            margin-left: 8px;
+            vertical-align: middle;
+        }
+
+        .badge-info { background-color: var(--color-info); }
+        .badge-critical { background-color: var(--color-critical); }
+        .badge-high { background-color: var(--color-high); }
+        .badge-medium { background-color: var(--color-medium); }
+        .badge-low { background-color: var(--color-low); }
+
+        .finding-description {
+            font-size: 13px;
+            color: var(--color-text);
+            margin: 6px 0;
+        }
+
+        .finding-recommendation {
+            font-size: 13px;
+            color: var(--color-muted);
+            background: #f9fafb;
+            border-radius: 6px;
+            padding: 8px 12px;
+            margin-top: 8px;
+        }
+
+        .finding-recommendation strong {
+            color: var(--color-text);
+        }
+
+        table.page-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        table.page-table th, table.page-table td {
+            text-align: left;
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--color-border);
+            word-break: break-all;
+        }
+
+        table.page-table th {
+            color: var(--color-muted);
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 0.04em;
+        }
+
+        .forms-summary {
+            font-size: 13px;
+        }
+
+        .forms-summary li {
+            margin-bottom: 6px;
+        }
+
+        footer {
+            text-align: center;
+            font-size: 12px;
+            color: var(--color-muted);
+            margin-top: 32px;
+        }
+
+        .disclaimer {
+            font-size: 12px;
+            color: var(--color-muted);
+            background: #fff7ed;
+            border: 1px solid #fed7aa;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 24px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+
+        <header class="report-header">
+            <h1>WebSentinel AI - Security Scan Report</h1>
+            <p><strong>Target URL:</strong> {{ target_url }}</p>
+            <p><strong>Generated:</strong> {{ timestamp }}</p>
+        </header>
+
+        <div class="disclaimer">
+            This report was generated for a website the requester owns or is explicitly
+            authorized to test. It contains passive, defensive security findings only and
+            does not include any exploit code or sensitive data extracted from the target.
+        </div>
+
+        <div class="card">
+            <h2>Risk Score</h2>
+            <div class="score-row">
+                <div class="score-circle score-{{ score_css_class }}">
+                    {{ score }}
+                </div>
+                <div class="score-meta">
+                    <p><strong>Severity Rating:</strong> {{ severity }}</p>
+                    <p><strong>Pages Scanned:</strong> {{ pages_scanned }}</p>
+                    <p><strong>Total Findings:</strong> {{ total_findings }} ({{ failed_findings }} issue(s) identified)</p>
+                </div>
+            </div>
+            <div class="score-explanation">{{ score_explanation }}</div>
+        </div>
+
+        <div class="card">
+            <h2>Scan Summary</h2>
+            <div class="summary-grid">
+                <div class="summary-item">
+                    <div class="value">{{ pages_scanned }}</div>
+                    <div class="label">Pages Crawled</div>
+                </div>
+                <div class="summary-item">
+                    <div class="value">{{ forms_found }}</div>
+                    <div class="label">Forms Found</div>
+                </div>
+                <div class="summary-item">
+                    <div class="value">{{ password_forms }}</div>
+                    <div class="label">Login/Password Forms</div>
+                </div>
+                <div class="summary-item">
+                    <div class="value">{{ failed_findings }}</div>
+                    <div class="label">Header Issues</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Security Header &amp; Configuration Findings</h2>
+            {% for finding in findings %}
+            <div class="finding {{ 'passed' if finding.passed else 'failed-' + finding.severity }}">
+                <div class="finding-title">
+                    {{ finding.title }}
+                    {% if finding.passed %}
+                        <span class="badge badge-info">PASS</span>
+                    {% else %}
+                        <span class="badge badge-{{ finding.severity }}">{{ finding.severity|upper }}</span>
+                    {% endif %}
+                </div>
+                <div class="finding-description">{{ finding.description }}</div>
+                {% if finding.recommendation %}
+                <div class="finding-recommendation">
+                    <strong>Recommendation:</strong> {{ finding.recommendation }}
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="card">
+            <h2>Forms Discovered</h2>
+            {% if forms %}
+            <ul class="forms-summary">
+                {% for form in forms %}
+                <li>
+                    <strong>{{ form.method }}</strong> to <code>{{ form.action }}</code>
+                    on page <code>{{ form.page_url }}</code>
+                    &mdash; {{ form.fields|length }} field(s)
+                    {% if form.has_password_field %}<span class="badge badge-medium">PASSWORD FIELD</span>{% endif %}
+                    {% if form.has_hidden_field %}<span class="badge badge-info">HIDDEN FIELD</span>{% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p>No forms were discovered on the scanned pages.</p>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h2>Pages Crawled</h2>
+            <table class="page-table">
+                <thead>
+                    <tr>
+                        <th>URL</th>
+                        <th>Status</th>
+                        <th>Depth</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for page in pages %}
+                    <tr>
+                        <td>{{ page.url }}</td>
+                        <td>{{ page.status_code }}</td>
+                        <td>{{ page.depth }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <footer>
+            Generated by WebSentinel AI &mdash; Defensive Web Application Security Scanner
+        </footer>
+    </div>
+</body>
+</html>
