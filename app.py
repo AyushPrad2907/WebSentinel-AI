@@ -47,7 +47,7 @@ from scanner.forms import FormAnalyzer
 from scanner.headers import HeaderAnalyzer
 from scanner.report import ReportGenerator
 from scanner.score import ScoringEngine
-from scanner.utils import is_valid_url, setup_logger
+from scanner.utils import Colors, colorize, colorize_severity, is_valid_url, setup_logger
 
 logger = setup_logger("websentinel.app")
 
@@ -194,7 +194,8 @@ def run_scan(target_url: str, max_depth: int, max_pages: int, timeout: int) -> i
 
 def print_summary(target_url, pages, forms, findings, score_result, report_path) -> None:
     """
-    Print a concise, human-readable summary of the scan results to stdout.
+    Print a concise, color-coded, human-readable summary of the scan results
+    to stdout.
 
     Parameters
     ----------
@@ -210,25 +211,44 @@ def print_summary(target_url, pages, forms, findings, score_result, report_path)
         The computed score, severity, and explanation.
     report_path : Path
         Filesystem path to the generated HTML report.
+
+    Notes
+    -----
+    Colors are applied via `scanner.utils.colorize` / `colorize_severity`,
+    which automatically fall back to plain text when stdout is not a TTY
+    (e.g., when output is piped or redirected to a file), so this remains
+    safe for logs and CI pipelines.
     """
     failed = [f for f in findings if not f.passed]
 
-    print("\n" + "=" * 60)
-    print("WebSentinel AI - Scan Summary")
-    print("=" * 60)
-    print(f"Target URL:      {target_url}")
-    print(f"Pages crawled:   {len(pages)}")
-    print(f"Forms found:     {len(forms)}")
-    print(f"Security score:  {score_result.score}/100 ({score_result.severity})")
-    print(f"Issues found:    {len(failed)}")
+    header_line = colorize("=" * 60, Colors.CYAN, bold=True)
+    title_line = colorize("WebSentinel AI - Scan Summary", Colors.BRIGHT_CYAN, bold=True)
+
+    print("\n" + header_line)
+    print(title_line)
+    print(header_line)
+
+    print(f"{colorize('Target URL:', Colors.BOLD):<25} {colorize(target_url, Colors.BRIGHT_BLUE)}")
+    print(f"{colorize('Pages crawled:', Colors.BOLD):<25} {len(pages)}")
+    print(f"{colorize('Forms found:', Colors.BOLD):<25} {len(forms)}")
+
+    score_text = f"{score_result.score}/100 ({score_result.severity})"
+    print(f"{colorize('Security score:', Colors.BOLD):<25} "
+          f"{colorize_severity(score_text, score_result.severity, bold=True)}")
+
+    issues_color = Colors.BRIGHT_RED if failed else Colors.BRIGHT_GREEN
+    print(f"{colorize('Issues found:', Colors.BOLD):<25} {colorize(str(len(failed)), issues_color, bold=True)}")
 
     if failed:
-        print("\nTop issues:")
+        print("\n" + colorize("Top issues:", Colors.BOLD, bold=True))
         for finding in failed:
-            print(f"  - [{finding.severity.upper()}] {finding.title}")
+            severity_label = colorize_severity(f"[{finding.severity.upper()}]", finding.severity, bold=True)
+            print(f"  - {severity_label} {finding.title}")
+    else:
+        print("\n" + colorize("No issues found - all checks passed!", Colors.BRIGHT_GREEN, bold=True))
 
-    print(f"\nFull report saved to: {report_path}")
-    print("=" * 60 + "\n")
+    print(f"\n{colorize('Full report saved to:', Colors.BOLD)} {colorize(str(report_path), Colors.BRIGHT_MAGENTA)}")
+    print(header_line + "\n")
 
 
 def main() -> None:
@@ -246,8 +266,15 @@ def main() -> None:
         sys.exit(1)
 
     print(
-        "\nWebSentinel AI - Defensive Web Application Security Scanner\n"
-        "REMINDER: Only scan websites you own or are explicitly authorized to test.\n"
+        "\n"
+        + colorize("WebSentinel AI - Defensive Web Application Security Scanner", Colors.BRIGHT_CYAN, bold=True)
+        + "\n"
+        + colorize(
+            "REMINDER: Only scan websites you own or are explicitly authorized to test.",
+            Colors.YELLOW,
+            bold=True,
+        )
+        + "\n"
     )
 
     exit_code = run_scan(
